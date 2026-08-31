@@ -1,6 +1,7 @@
+require('dotenv').config();
 const Discord = require('discord.js');
 const fs = require('fs');
-const TOKEN = "REMOVED_OLD_TOKEN";
+const TOKEN = process.env.BOT_TOKEN;
 const { Client, GatewayIntentBits } = require('discord.js');
 var cron = require('node-cron');
 const userData = {};
