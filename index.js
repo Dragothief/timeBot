@@ -42,6 +42,8 @@ const commandFolders = fs.readdirSync(foldersPath);
 const habitData = JSON.parse(fs.readFileSync('habits.json', 'utf8'));
 require('dotenv').config();
 const { createExcelFile, getDateUpdateCellDuration } = require('./excel.js');
+const { announceMonthlyChampion } = require('./champion.js');
+const { TIMEZONE } = require('./timeStats.js');
 const { channel } = require('diagnostics_channel');
 
 // Local backup of who's currently in a voice call, so an active session
@@ -181,6 +183,13 @@ client.on('ready', () => {
 
 
   });
+
+  // Monthly champion: noon Eastern on the 1st, plus a catch-up check now in
+  // case the bot was offline on the 1st (it never announces a month twice).
+  const runChampionAnnouncement = () =>
+    announceMonthlyChampion(client).catch(error => console.error('Monthly champion announcement failed:', error));
+  cron.schedule('0 12 1 * *', runChampionAnnouncement, { timezone: TIMEZONE });
+  runChampionAnnouncement();
   
   
   }); 
