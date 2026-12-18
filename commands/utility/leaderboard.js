@@ -1,6 +1,6 @@
 const { SlashCommandBuilder } = require('@discordjs/builders');
 const { Client,GatewayIntentBits } = require('discord.js');
-const fs = require('fs');
+const durationsStore = require('../../durationsStore');
 const client = new Client({
     intents: [
       GatewayIntentBits.DirectMessages,
@@ -16,7 +16,7 @@ module.exports = {
         .setName('leaderboard')
         .setDescription('Displays the leaderboard.'),
     async execute(interaction,client) {
-      const data = JSON.parse(fs.readFileSync('durations.json', 'utf8')); 
+      const data = durationsStore.get();
       const leaderboard = []; // Assume data is already available
         
         // Your leaderboard logic here
