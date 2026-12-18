@@ -1,61 +1,61 @@
 const { SlashCommandBuilder } = require('@discordjs/builders');
-const { Client,GatewayIntentBits } = require('discord.js');
+const { EmbedBuilder } = require('discord.js');
 const durationsStore = require('../../durationsStore');
-const client = new Client({
-    intents: [
-      GatewayIntentBits.DirectMessages,
-      GatewayIntentBits.Guilds,
-      GatewayIntentBits.GuildBans,
-      GatewayIntentBits.GuildMessages,
-      GatewayIntentBits.MessageContent,
-      GatewayIntentBits.GuildVoiceStates,
-    ],
-  });
+const { addPeriodOptions, periodFromInteraction, PeriodError, getLeaderboard, formatHours } = require('../../timeStats');
+const { getBotIds, getDisplayNames } = require('../../discordUsers');
+
+const TOP_COUNT = 10;
+const MEDALS = ['🥇', '🥈', '🥉'];
+
 module.exports = {
-    data: new SlashCommandBuilder()
-        .setName('leaderboard')
-        .setDescription('Displays the leaderboard.'),
-    async execute(interaction,client) {
-      const data = durationsStore.get();
-      const leaderboard = []; // Assume data is already available
-        
-        // Your leaderboard logic here
-        for (const userId in data) {
-            const item = data[userId];
-            leaderboard.push({ userId, duration: item.duration });
-        }
+  data: addPeriodOptions(new SlashCommandBuilder()
+    .setName('leaderboard')
+    .setDescription('Shows who has spent the most time in voice calls.')),
 
-        leaderboard.sort((a, b) => b.duration - a.duration);
-        console.log(leaderboard);
-       
-        Promise.all(
-          leaderboard.map(({ userId, duration }) => 
-            client.users.fetch(userId)
-              .then(user => `${user.username}#${user.discriminator}: ${formatDuration(duration)}`)
-              .catch(error => {
-                console.error(`Error fetching user ${userId}:`, error);
-                return `Error fetching user ${userId}`; // Handle error, possibly by returning an error message
-              })
-          )
-        )
-        .then(results => {
-          // `results` is an array of strings returned by the fetch.then or catch for each user
-          const responseContent = results.join('\n'); // Join all user strings into a single message
-          interaction.editReply(responseContent); // Send a single message with all user details
-        })
-        .catch(error => {
-          console.error('Error processing leaderboard:', error);
-          interaction.editReply('An error occurred while processing the leaderboard.'); // Handle any errors that occurred during the Promise.all execution
-        });
-        
-
-        function formatDuration(duration) {
-          const seconds = Math.floor(duration / 1000) % 60;
-          const minutes = Math.floor(duration / (1000 * 60)) % 60;
-          const hours = Math.floor(duration / (1000 * 60 * 60));
-          return `${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-        }
-
-
+  async execute(interaction, client) {
+    let period;
+    try {
+      period = periodFromInteraction(interaction);
+    } catch (error) {
+      if (error instanceof PeriodError) return interaction.editReply(error.message);
+      throw error;
     }
+
+    const data = durationsStore.get();
+    const excluded = await getBotIds(client, Object.keys(data));
+    const board = getLeaderboard(data, period, excluded);
+
+    if (board.length === 0) {
+      return interaction.editReply(`Nobody has any recorded call time for **${period.label}**.`);
+    }
+
+    const callerId = interaction.user.id;
+    const top = board.slice(0, TOP_COUNT);
+    const callerIndex = board.findIndex(row => row.userId === callerId);
+    const callerOutsideTop = callerIndex >= TOP_COUNT;
+
+    const names = await getDisplayNames(client, interaction.guild,
+      [...top.map(row => row.userId), ...(callerOutsideTop ? [callerId] : [])], data);
+
+    const line = (row, index) => {
+      const place = MEDALS[index] || `\`#${index + 1}\``;
+      const name = row.userId === callerId ? `**${names.get(row.userId)}** (you)` : `**${names.get(row.userId)}**`;
+      return `${place} ${name} — ${formatHours(row.total)}`;
+    };
+
+    const lines = top.map(line);
+    if (callerOutsideTop) lines.push('…', line(board[callerIndex], callerIndex));
+
+    const embed = new EmbedBuilder()
+      .setTitle(`🏆 Leaderboard — ${period.label}`)
+      .setDescription(lines.join('\n'))
+      .setColor(0xF1C40F)
+      .setFooter({
+        text: period.isAllTime
+          ? `${board.length} people ranked`
+          : `${board.length} people ranked · From recorded sessions (Nov 2024 on); manual time edits only count in All time`,
+      });
+
+    return interaction.editReply({ embeds: [embed] });
+  },
 };
