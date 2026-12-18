@@ -1,7 +1,5 @@
-// command.js
-const client = require('../../index.js');
 const { SlashCommandBuilder } = require('@discordjs/builders');
-const fs = require('fs');
+const durationsStore = require('../../durationsStore');
 let tempMap = new Map();
 const TEST_COMMANDS_CHANNEL_ID = process.env.TEST_COMMANDS_CHANNEL_ID;
 const ADMIN_USER_ID = process.env.ADMIN_USER_ID;
@@ -34,7 +32,7 @@ module.exports = {
   async autocomplete(interaction) {
     if (!interaction.isAutocomplete()) return;
     const partialName = interaction.options.getFocused(true).value;
-    const data = JSON.parse(fs.readFileSync('durations.json', 'utf8'));
+    const data = durationsStore.get();
     const fullArray = Object.entries(data);
 
     // Filter out undefined keys and values before adding to tempMap
@@ -53,7 +51,7 @@ module.exports = {
   },
 
   async execute(interaction) {
-    const data = JSON.parse(fs.readFileSync('durations.json', 'utf8'));
+    const data = durationsStore.get();
     const adminuserId = interaction.user.id;
     const personName = interaction.options.getString('name');
     const addRemove = interaction.options.getString('addremove');
@@ -63,7 +61,7 @@ module.exports = {
     const userId = tempMap.get(personName);
 
     // Fetch the channel inside the execute function to ensure it's available
-    const testCommandsChannel = client.channels.cache.get(TEST_COMMANDS_CHANNEL_ID);
+    const testCommandsChannel = interaction.client.channels.cache.get(TEST_COMMANDS_CHANNEL_ID);
     if (!testCommandsChannel) {
       console.error('Test commands channel not found.');
       return;
@@ -100,7 +98,7 @@ module.exports = {
       }
     }
 
-    fs.writeFileSync('durations.json', JSON.stringify(data, null, 2));
+    durationsStore.save();
 
     interaction.editReply(`${personName}'s time has been updated by ${duration} ${interval}s.`);
   }

@@ -35,13 +35,15 @@ let afkTimePostMap = new Map();
 // repeatedly — checked per-user against their own last known session end time.
 const JOIN_ANNOUNCEMENT_COOLDOWN_MS = 5 * 60 * 1000;
 client.commands = new Collection();
-const durationsFilePath = 'durations.json';
-const data = JSON.parse(fs.readFileSync('durations.json', 'utf8'));
+const durationsStore = require('./durationsStore');
+const data = durationsStore.get();
 const foldersPath = path.join(__dirname, 'commands');
 const commandFolders = fs.readdirSync(foldersPath);
 const habitData = JSON.parse(fs.readFileSync('habits.json', 'utf8'));
 require('dotenv').config();
 const { createExcelFile, getDateUpdateCellDuration } = require('./excel.js');
+const { announceMonthlyChampion } = require('./champion.js');
+const { TIMEZONE } = require('./timeStats.js');
 const { channel } = require('diagnostics_channel');
 
 // Local backup of who's currently in a voice call, so an active session
@@ -178,9 +180,16 @@ client.on('ready', () => {
       user.send({ files: ['./durations.xlsx'] });
       user.send({ files: ['./durations.json'] })
      });
-    
-    
+
+
   });
+
+  // Monthly champion: noon Eastern on the 1st, plus a catch-up check now in
+  // case the bot was offline on the 1st (it never announces a month twice).
+  const runChampionAnnouncement = () =>
+    announceMonthlyChampion(client).catch(error => console.error('Monthly champion announcement failed:', error));
+  cron.schedule('0 12 1 * *', runChampionAnnouncement, { timezone: TIMEZONE });
+  runChampionAnnouncement();
   
   
   }); 
@@ -195,8 +204,13 @@ client.on('ready', () => {
   
   
     const excludedChannelIds = [AFK_CHANNEL_ID];
+    // voiceStateUpdate also fires for mute/deafen/stream changes, where the
+    // channel stays the same. Only treat it as entering/leaving AFK when the
+    // channel actually changed, otherwise a mute toggle in the AFK channel
+    // would reset and then clear the user's AFK tracking.
+    const channelChanged = oldState.channelId !== newState.channelId;
 
-    if(excludedChannelIds.includes(newState.channelId)){
+    if(channelChanged && excludedChannelIds.includes(newState.channelId)){
       console.log(`${member.user.tag} joined 'Afk Channel'.`);
       
   
@@ -213,7 +227,7 @@ client.on('ready', () => {
   
   
   
-   if(excludedChannelIds.includes(oldState.channelId)){
+   if(channelChanged && excludedChannelIds.includes(oldState.channelId)){
       // This grabs the current afkTime for the user.
       const afkTime = afkTimeMap.get(userId);
       let totalAfkTime = afkTimePostMap.get(userId);
@@ -274,7 +288,10 @@ client.on('ready', () => {
           ? new Date(data[userId].lastLoggedInTime).getTime()
           : 0;
         if (Date.now() - lastSeenTime > JOIN_ANNOUNCEMENT_COOLDOWN_MS) {
-          atChannel.send(`@everyone ${member.user.tag} joined a voice call at ${date.toLocaleString()}.`);
+          // ANNOUNCE_JOINS=false (local .env) posts without the @everyone ping, since
+          // the local test copy shares prod's server and would otherwise ping twice.
+          const mention = process.env.ANNOUNCE_JOINS === 'false' ? '' : '@everyone ';
+          atChannel.send(`${mention}${member.user.tag} joined a voice call at ${date.toLocaleString()}.`);
         } else {
           console.log(`Skipping @everyone ping for ${member.user.tag} — they were in a call within the last 5 minutes.`);
         }
@@ -298,7 +315,7 @@ client.on('ready', () => {
         duration: 0,
         lastLoggedInTime: new Date().toISOString(),
       };
-      fs.writeFileSync('durations.json', JSON.stringify(data, null, 2));
+      durationsStore.save();
         }
     
     
@@ -403,7 +420,7 @@ client.on('ready', () => {
         testCommandsChannel.send('Error writing to excel file.');
         }
         try{
-          fs.writeFileSync(durationsFilePath, JSON.stringify(data, null, 2));
+          durationsStore.save();
           let temp3 = `Total cumulative duration: ${hours} hours, ${minutes % 60} minutes, ${seconds % 60} seconds.`;
         let temp4 = `${member.user.tag} left the voice call at ` + new Date().toLocaleTimeString() + `.`;
         durationMessages.push(temp2, temp3, temp4);

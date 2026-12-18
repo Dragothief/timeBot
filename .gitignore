@@ -12,6 +12,8 @@ habits.xlsx
 newDurations.json
 MyExcelFile.xlsx
 activeSessions.json
+championState.json
+durations.*backup.json
 
 # Frontend build output
 build/
