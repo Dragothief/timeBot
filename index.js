@@ -141,10 +141,16 @@ client.on('interactionCreate', async interaction => {
 
   } catch (err) {
     console.error(err);
-    if (interaction.deferred || interaction.replied) {
-      await interaction.followUp({ content: 'Something went wrong.', ephemeral: true });
-    } else {
-      await interaction.reply({ content: 'Something went wrong.', ephemeral: true });
+    // Telling the user can fail too (e.g. the "thinking..." message was
+    // deleted -> 10008 Unknown Message). Log it instead of crashing the bot.
+    try {
+      if (interaction.deferred || interaction.replied) {
+        await interaction.followUp({ content: 'Something went wrong.', ephemeral: true });
+      } else {
+        await interaction.reply({ content: 'Something went wrong.', ephemeral: true });
+      }
+    } catch (replyError) {
+      console.error(`Couldn't send the error message for /${interaction.commandName}:`, replyError.message);
     }
   }
   }
@@ -395,30 +401,18 @@ client.on('ready', () => {
         console.log(`Total cumulative duration: ${hours} hours, ${minutes % 60} minutes, ${seconds % 60} seconds.`);
 
         
-        try {
-          const now = new Date();
-    
-    // Get components of the local time
-    const localeString = now.toLocaleString('en-US', { hour12: false });
-    const [datePart, timePart] = localeString.split(", ");
-    const [month, day, year] = datePart.split("/");
-    const [hour, minute, second] = timePart.split(":");
-
-    // Construct the ISO string format
-    const isoString = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}T${hour.padStart(2, '0')}:${minute.padStart(2, '0')}:${second.padStart(2, '0')}.000Z`;
-
-    // console.log(isoString); // Corrected ISO string with local time
-    // console.log(now.toLocaleString()); // Local time
-    // console.log(now.toDateString()); // Date string
-
-    // Call your function with the updated date
-    getDateUpdateCellDuration(new Date(isoString), duration, userId);
-       // testCommandsChannel.send('Excel file written to successfully.');
-        } 
-        catch (error) {
-        console.log(error);
-        testCommandsChannel.send('Error writing to excel file.');
-        }
+        // The spreadsheet's date columns are UTC-midnight dates, so pass today's
+        // local calendar date as a UTC-midnight Date. (The old code rebuilt an ISO
+        // string from toLocaleString, which Node 18 writes as "24:xx" during the
+        // midnight hour; that Invalid Date crashed the bot every night 12-1 AM.)
+        // getDateUpdateCellDuration is async and not awaited, so a try/catch
+        // can't see its errors; .catch() handles them instead of crashing.
+        const now = new Date();
+        const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+        getDateUpdateCellDuration(today, duration, userId).catch(error => {
+          console.log(error);
+          testCommandsChannel.send('Error writing to excel file.').catch(console.error);
+        });
         try{
           durationsStore.save();
           let temp3 = `Total cumulative duration: ${hours} hours, ${minutes % 60} minutes, ${seconds % 60} seconds.`;
