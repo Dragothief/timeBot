@@ -1,6 +1,6 @@
 const { SlashCommandBuilder } = require('@discordjs/builders');
 const { Client,GatewayIntentBits } = require('discord.js');
-const fs = require('fs');
+const durationsStore = require('../../durationsStore');
 
 const client = new Client({
     intents: [
@@ -18,7 +18,7 @@ module.exports = {
         .setDescription('Displays the last time you logged in.'),
     async execute(interaction, client) {
         let loginMessages = ['Last Login Dates:']; // Initialize with the title
-        const data = JSON.parse(fs.readFileSync('durations.json', 'utf8')); // Read the data from the file
+        const data = durationsStore.get();
         const userFetchPromises = Object.keys(data)
             .map(userId => {
                 return client.users.fetch(userId)
