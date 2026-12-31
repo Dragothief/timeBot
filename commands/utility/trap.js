@@ -10,7 +10,7 @@ module.exports = {
     .setDescription('Trap someone in a private voice call with noisy bots.')
     .addSubcommand(sub => sub
       .setName('start')
-      .setDescription('Trap someone who has opted in.')
+      .setDescription('Trap someone who is in a voice channel.')
       .addUserOption(option => option
         .setName('user')
         .setDescription('Who to trap. They must be in a voice channel.')
@@ -25,7 +25,7 @@ module.exports = {
       .setDescription('End the trap early (whoever started it, or the admin).'))
     .addSubcommand(sub => sub
       .setName('optin')
-      .setDescription('Allow others to trap you.'))
+      .setDescription('Undo /trap optout.'))
     .addSubcommand(sub => sub
       .setName('optout')
       .setDescription('Stop others trapping you. Also frees you if you are trapped now.')),
@@ -36,14 +36,14 @@ module.exports = {
     const running = trap.getActive();
 
     if (subcommand === 'optin') {
-      trap.setOptedIn(userId, true);
-      return interaction.editReply('You can now be trapped. Use `/trap optout` to change your mind, even while trapped.');
+      trap.setOptedOut(userId, false);
+      return interaction.editReply('You can be trapped again.');
     }
 
     if (subcommand === 'optout') {
-      trap.setOptedIn(userId, false);
+      trap.setOptedOut(userId, true);
       if (running?.target.id === userId) await trap.end('They opted out.');
-      return interaction.editReply('You can no longer be trapped.');
+      return interaction.editReply('You can no longer be trapped. Use `/trap optin` to undo this.');
     }
 
     if (subcommand === 'stop') {
@@ -58,8 +58,8 @@ module.exports = {
     const target = interaction.options.getMember('user');
     const minutes = interaction.options.getInteger('minutes') ?? DEFAULT_MINUTES;
     if (!target || target.user.bot) return interaction.editReply('Pick a person who is in this server.');
-    if (!trap.isOptedIn(target.id)) {
-      return interaction.editReply(`${target.displayName} hasn't opted in. They need to run \`/trap optin\` first.`);
+    if (trap.isOptedOut(target.id)) {
+      return interaction.editReply(`${target.displayName} has opted out of being trapped.`);
     }
     if (!target.voice.channelId) return interaction.editReply(`${target.displayName} needs to be in a voice channel first.`);
 

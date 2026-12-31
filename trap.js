@@ -22,13 +22,13 @@ const REQUIRED_PERMISSIONS = ['ViewChannel', 'Connect', 'Speak', 'MoveMembers', 
 // Errors whose message is meant to be shown to the person using the command.
 class TrapError extends Error {}
 
-// --- Saved state: who opted in, and the trap channel to clean up after a crash ---
+// --- Saved state: who opted out, and the trap channel to clean up after a crash ---
 
 let saved = null;
 
 function getSaved() {
   if (!saved) {
-    saved = { optedIn: [], channelId: null };
+    saved = { optedOut: [], channelId: null };
     if (fs.existsSync(TRAP_FILE)) Object.assign(saved, JSON.parse(fs.readFileSync(TRAP_FILE, 'utf8')));
   }
   return saved;
@@ -38,13 +38,13 @@ function save() {
   fs.writeFileSync(TRAP_FILE, JSON.stringify(getSaved(), null, 2));
 }
 
-function isOptedIn(userId) {
-  return getSaved().optedIn.includes(userId);
+function isOptedOut(userId) {
+  return getSaved().optedOut.includes(userId);
 }
 
-function setOptedIn(userId, optedIn) {
-  const others = getSaved().optedIn.filter(id => id !== userId);
-  getSaved().optedIn = optedIn ? [...others, userId] : others;
+function setOptedOut(userId, optedOut) {
+  const others = getSaved().optedOut.filter(id => id !== userId);
+  getSaved().optedOut = optedOut ? [...others, userId] : others;
   save();
 }
 
@@ -253,4 +253,4 @@ async function cleanUpAfterRestart(client) {
   if (getSaved().channelId) await deleteChannel(client, getSaved().channelId);
 }
 
-module.exports = { TrapError, isOptedIn, setOptedIn, getActive, start, end, cleanUpAfterRestart };
+module.exports = { TrapError, isOptedOut, setOptedOut, getActive, start, end, cleanUpAfterRestart };
