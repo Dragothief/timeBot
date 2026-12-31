@@ -42,6 +42,7 @@ Planned work (logging, SQLite, stats features) is in `ROADMAP.md`.
 
 **Persistence is flat files in the working directory.** No database. They are gitignored runtime data, not source: `durations.json`, `durations.xlsx`, `habits.json`, `habits.xlsx`, `activeSessions.json`.
 - **All access to `durations.json` goes through `durationsStore.js`.** `get()` returns the single shared in-memory object, and `save()` writes it to disk. Never read or write the file directly from a command: a separate copy would be overwritten by the next `save()`. For the same reason, replacing `durations.json` while the bot runs doesn't work. Stop the bot, swap the file, then start it again.
+- **Save data files with `writeFileAtomic()` from `atomicWrite.js`**, not `fs.writeFileSync`. It writes a temp file and renames it over the real one, so a crash mid-save leaves the old file intact.
 - `excel.js` (exceljs) holds the spreadsheet helpers. `durations.xlsx` has one row per user ID (column A) and one column per date (row 1). A date column must already exist or the update is skipped ("Date not found"). In `habits.xlsx`, each user's worksheet is named after their user ID.
 
 **Music** (`commands/utility/musicBot.js`, `queue.js`, `skipMusic.js`): one shared module-level queue and player in `state.js`, so playback is effectively single-guild. Audio streams from `yt-dlp -o -` stdout straight into `createAudioResource`. Plain keywords become `ytsearch1:` queries.

@@ -3,6 +3,7 @@
 // copy of the data: a change made by one (e.g. /timemanipulation) can't be
 // overwritten by another writing back a stale copy.
 const fs = require('fs');
+const { writeFileAtomic } = require('./atomicWrite');
 
 const DURATIONS_FILE = 'durations.json';
 let data = null;
@@ -17,7 +18,7 @@ function get() {
 }
 
 function save() {
-  fs.writeFileSync(DURATIONS_FILE, JSON.stringify(get(), null, 2));
+  writeFileAtomic(DURATIONS_FILE, JSON.stringify(get(), null, 2));
 }
 
 module.exports = { get, save };

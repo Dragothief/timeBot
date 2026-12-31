@@ -5,6 +5,7 @@
 const fs = require('fs');
 const { EmbedBuilder } = require('discord.js');
 const durationsStore = require('./durationsStore');
+const { writeFileAtomic } = require('./atomicWrite');
 const { getMonthlyChampions, previousMonthKey, monthLabel, formatHours } = require('./timeStats');
 const { getBotIds, getDisplayNames } = require('./discordUsers');
 
@@ -21,7 +22,7 @@ function loadState() {
 }
 
 function saveState(state) {
-  fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
+  writeFileAtomic(STATE_FILE, JSON.stringify(state, null, 2));
 }
 
 async function updateChampionRole(guild, previousId, winnerId) {
