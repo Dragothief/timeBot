@@ -8,7 +8,9 @@ const TAU = Math.PI * 2;
 
 // Peak of each sound (1 = full scale). All the sounds always play, shared out
 // between the bots, so the call is equally loud however many bots there are.
-const SOUND_PEAK = 0.055;
+// 0.2 puts all ten together just under full scale, about as loud as loud music.
+// Don't raise it: it would only add distortion and could hurt someone's ears.
+const SOUND_PEAK = 0.2;
 
 const pitch = note => 440 * 2 ** ((note - 69) / 12); // MIDI note number to Hz
 const hiss = () => Math.random() * 2 - 1;
@@ -196,7 +198,7 @@ function* frames(sounds) {
       const t = (sample + i) / SAMPLE_RATE;
       let level = 0;
       for (const sound of sounds) level += Math.max(-1, Math.min(1, sound(t)));
-      const value = Math.round(level * SOUND_PEAK * 32767);
+      const value = Math.round(Math.max(-1, Math.min(1, level * SOUND_PEAK)) * 32767);
       frame.writeInt16LE(value, i * 4);
       frame.writeInt16LE(value, i * 4 + 2);
     }
