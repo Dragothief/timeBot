@@ -13,7 +13,7 @@ const {
   StreamType,
   VoiceConnectionStatus,
 } = require('@discordjs/voice');
-const { createNoiseStream } = require('./trapNoises');
+const { createNoiseStream, MAX_BOTS } = require('./trapNoises');
 
 const TRAP_FILE = 'trap.json';
 const CONNECT_TIMEOUT_MS = 20_000;
@@ -59,7 +59,7 @@ function getActive() {
 
 function getTokens() {
   const tokens = (process.env.TRAP_BOT_TOKENS || '').split(',').map(token => token.trim()).filter(Boolean);
-  return [...new Set(tokens)];
+  return [...new Set(tokens)].slice(0, MAX_BOTS);
 }
 
 async function logInNoiseBot(token, number, trap) {
