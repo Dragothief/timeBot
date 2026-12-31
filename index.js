@@ -44,6 +44,7 @@ require('dotenv').config();
 const { createExcelFile, getDateUpdateCellDuration } = require('./excel.js');
 const { announceMonthlyChampion } = require('./champion.js');
 const { TIMEZONE } = require('./timeStats.js');
+const { cleanUpAfterRestart } = require('./trap.js');
 const { channel } = require('diagnostics_channel');
 
 // Local backup of who's currently in a voice call, so an active session
@@ -196,12 +197,17 @@ client.on('ready', () => {
     announceMonthlyChampion(client).catch(error => console.error('Monthly champion announcement failed:', error));
   cron.schedule('0 12 1 * *', runChampionAnnouncement, { timezone: TIMEZONE });
   runChampionAnnouncement();
+
+  cleanUpAfterRestart(client).catch(error => console.error('Trap cleanup failed:', error));
   
   
   }); 
   
   client.on('voiceStateUpdate', (oldState, newState) => {
     const member = newState.member;
+    // Bots aren't tracked or announced. Otherwise every noise bot joining for
+    // /trap would ping @everyone and show up in the stats.
+    if (member.user.bot) return;
     const userId = member.id;
     const botCommandsChannel = client.channels.cache.get(BOT_COMMANDS_CHANNEL_ID);
   
