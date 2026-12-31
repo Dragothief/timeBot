@@ -77,7 +77,6 @@ CREATE INDEX sessions_user_end ON sessions(user_id, end_time);
 - **`/timemanipulation`:** use a User option instead of the name text and autocomplete. Today a name with no match goes to a `data["undefined"]` entry, and new users have no `user` name, so they never appear in autocomplete. Also block totals from going negative.
 - **Excel write:** `getDateUpdateCellDuration` isn't awaited, so its errors crash the bot. Parallel writes can also lose updates. Section 3 removes this code.
 - **Music:** the queue gets stuck if connecting fails. A failed stream skips two songs (both `error` and `Idle` move the queue forward). Handlers keep the first command's voice and text channel.
-- **Bots tracked:** voice tracking records bots, including timeBot itself. Return early when `member.user.bot`.
 - **Restoring after downtime:** compare restored sessions with who's actually in voice at startup. A user who left while the bot was offline gets the whole gap counted.
 - **Missing-file crash:** startup crashes if `habits.json` is missing (it's read by `index.js` and never used).
 - **`/leaderboard` and `/lastlogin`:** they'll hit the 2000-character message limit and print `name#0`. `/leaderboard` is fixed on the stats branch; `/lastlogin` isn't.

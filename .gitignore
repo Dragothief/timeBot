@@ -13,6 +13,7 @@ newDurations.json
 MyExcelFile.xlsx
 activeSessions.json
 championState.json
+trap.json
 durations.*backup.json
 
 # Frontend build output

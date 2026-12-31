@@ -18,7 +18,7 @@ Web dashboard (`web/`):
 
 ## Configuration
 
-All IDs and secrets come from `.env` (loaded with dotenv): `BOT_TOKEN`, `CLIENT_ID`, `GUILD_ID`, `BOT_COMMANDS_CHANNEL_ID`, `TEST_COMMANDS_CHANNEL_ID`, `AFK_CHANNEL_ID`, `VOICE_ANNOUNCE_CHANNEL_ID`, `REPORT_RECIPIENT_USER_ID`, `ADMIN_USER_ID`, and optional `ANNOUNCE_JOINS` (set to `false` to turn off the @everyone join ping). Don't hardcode channel or user IDs.
+All IDs and secrets come from `.env` (loaded with dotenv): `BOT_TOKEN`, `CLIENT_ID`, `GUILD_ID`, `BOT_COMMANDS_CHANNEL_ID`, `TEST_COMMANDS_CHANNEL_ID`, `AFK_CHANNEL_ID`, `VOICE_ANNOUNCE_CHANNEL_ID`, `REPORT_RECIPIENT_USER_ID`, `ADMIN_USER_ID`, and optional `ANNOUNCE_JOINS` (set to `false` to turn off the @everyone join ping) and `TRAP_BOT_TOKENS` (comma-separated tokens of the noise bots for `/trap`). Don't hardcode channel or user IDs.
 
 **Deployment:** prod runs on the owner's home server, reached over SSH, from a git clone of this repo. To update it, commit on `main`, push, then `git pull` on the server and restart the bot. `discloud.config` is left over from a previous host and isn't used.
 
@@ -45,6 +45,8 @@ Planned work (logging, SQLite, stats features) is in `ROADMAP.md`.
 - `excel.js` (exceljs) holds the spreadsheet helpers. `durations.xlsx` has one row per user ID (column A) and one column per date (row 1). A date column must already exist or the update is skipped ("Date not found"). In `habits.xlsx`, each user's worksheet is named after their user ID.
 
 **Music** (`commands/utility/musicBot.js`, `queue.js`, `skipMusic.js`): one shared module-level queue and player in `state.js`, so playback is effectively single-guild. Audio streams from `yt-dlp -o -` stdout straight into `createAudioResource`. Plain keywords become `ytsearch1:` queries.
+
+**Trap** (`commands/utility/trap.js`, `trap.js`, `trapNoises.js`): `/trap start` puts a member in a temporary private voice channel with the noise bots and pulls them back if they switch channels. Each noise bot is its own Discord account, logged in only while a trap runs. TimeBot itself never joins, so music isn't affected. One trap runs at a time. `trap.json` (gitignored) stores who opted out and the channel to delete if the bot stopped mid-trap. Noises are synthesized, and `MAX_COMBINED_PEAK` caps their combined volume. `voiceStateUpdate` in `index.js` skips bots so the noise bots aren't announced or tracked.
 
 **The habit feature is unused and will eventually be removed.** It consists of the `habit*.js` commands, `habit.js`, `habits.json`, `habits.xlsx`, and the habit helpers in `excel.js`. Don't invest in fixing or extending it. Their known bugs (they call `reply()` after the central defer) are not worth fixing.
 
