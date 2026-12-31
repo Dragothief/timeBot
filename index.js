@@ -39,7 +39,6 @@ const durationsStore = require('./durationsStore');
 const data = durationsStore.get();
 const foldersPath = path.join(__dirname, 'commands');
 const commandFolders = fs.readdirSync(foldersPath);
-const habitData = JSON.parse(fs.readFileSync('habits.json', 'utf8'));
 require('dotenv').config();
 const { createExcelFile, getDateUpdateCellDuration } = require('./excel.js');
 const { announceMonthlyChampion } = require('./champion.js');
