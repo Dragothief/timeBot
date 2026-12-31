@@ -39,9 +39,7 @@ const durationsStore = require('./durationsStore');
 const data = durationsStore.get();
 const foldersPath = path.join(__dirname, 'commands');
 const commandFolders = fs.readdirSync(foldersPath);
-const habitData = JSON.parse(fs.readFileSync('habits.json', 'utf8'));
 require('dotenv').config();
-const { createExcelFile, getDateUpdateCellDuration } = require('./excel.js');
 const { announceMonthlyChampion } = require('./champion.js');
 const { TIMEZONE } = require('./timeStats.js');
 const { channel } = require('diagnostics_channel');
@@ -183,7 +181,7 @@ client.on('ready', () => {
 
     
     client.users.fetch(REPORT_RECIPIENT_USER_ID, false).then((user) => {
-      user.send({ files: ['./durations.xlsx'] });
+     
       user.send({ files: ['./durations.json'] })
      });
 
@@ -401,18 +399,7 @@ client.on('ready', () => {
         console.log(`Total cumulative duration: ${hours} hours, ${minutes % 60} minutes, ${seconds % 60} seconds.`);
 
         
-        // The spreadsheet's date columns are UTC-midnight dates, so pass today's
-        // local calendar date as a UTC-midnight Date. (The old code rebuilt an ISO
-        // string from toLocaleString, which Node 18 writes as "24:xx" during the
-        // midnight hour; that Invalid Date crashed the bot every night 12-1 AM.)
-        // getDateUpdateCellDuration is async and not awaited, so a try/catch
-        // can't see its errors; .catch() handles them instead of crashing.
-        const now = new Date();
-        const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-        getDateUpdateCellDuration(today, duration, userId).catch(error => {
-          console.log(error);
-          testCommandsChannel.send('Error writing to excel file.').catch(console.error);
-        });
+             
         try{
           durationsStore.save();
           let temp3 = `Total cumulative duration: ${hours} hours, ${minutes % 60} minutes, ${seconds % 60} seconds.`;
