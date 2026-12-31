@@ -6,16 +6,16 @@ const SAMPLE_RATE = 48000;
 const FRAME_SAMPLES = 960; // 20 ms, the frame size Discord uses
 const TAU = Math.PI * 2;
 
-// Highest combined peak of all bots playing at once (1 = full scale). It is
-// split between the bots, so adding more bots doesn't make the call louder.
-const MAX_COMBINED_PEAK = 0.3;
+// Peak of each sound (1 = full scale). All the sounds always play, shared out
+// between the bots, so the call is equally loud however many bots there are.
+const SOUND_PEAK = 0.055;
 
 const pitch = note => 440 * 2 ** ((note - 69) / 12); // MIDI note number to Hz
 const hiss = () => Math.random() * 2 - 1;
 
 // An original tune in the style of a fast circus march: 8 bars of 8 eighth
 // notes. "-" holds the previous note.
-const EIGHTH = 0.14;
+const EIGHTH = 0.12;
 const MELODY = `
   79 78 79 80 79 -  76 -    79 78 79 80 79 -  72 -
   77 76 77 78 77 -  74 -    77 76 77 78 77 -  71 -
@@ -103,9 +103,9 @@ function crowd() {
   };
 }
 
-// Elephant: a rough trumpet call every five seconds.
+// Elephant: a rough trumpet call every three seconds.
 function elephant(t) {
-  const since = t % 5;
+  const since = t % 3;
   if (since > 1.3) return 0;
   // Pitch arches 450 Hz -> 800 Hz -> 450 Hz; the phase is its integral.
   const sweep = 450 * since - (350 * 1.3 / Math.PI) * Math.cos(Math.PI * since / 1.3);
@@ -113,16 +113,90 @@ function elephant(t) {
   return Math.sin(Math.PI * since / 1.3) ** 0.5 * (0.85 * Math.tanh(2.5 * Math.sin(phase)) + 0.15 * hiss());
 }
 
-// Circus sounds, in the order the bots take them. Each entry creates a function
-// that maps time in seconds to a value between -1 and 1.
-const noises = [() => march, () => clowns, () => drumRoll, crowd, () => elephant];
+// Carousel: a tinkling music box waltz that ignores the march's key and tempo.
+const WALTZ = [90, 85, 82, 87, 85, 82, 89, 85, 80, 87, 84, 80];
+function carousel(t) {
+  const position = t / 0.17;
+  const ring = offset => {
+    // The current note plus the tails of the two before it.
+    const step = Math.floor(position) - offset;
+    if (step < 0) return 0;
+    const since = (position - step) * 0.17;
+    const frequency = pitch(WALTZ[step % WALTZ.length]);
+    return Math.exp(-7 * since) * (Math.sin(TAU * frequency * since) + 0.3 * Math.sin(TAU * 2.76 * frequency * since));
+  };
+  return 0.7 * (ring(0) + ring(1) + ring(2));
+}
 
-function* frames(noise, peak) {
+// Laughing clown: "ha ha ha", falling in pitch, then again a little higher.
+function laugh(t) {
+  const beat = t % 1.8;
+  const since = beat % 0.17;
+  if (beat > 1.36 || since > 0.12) return 0;
+  const base = (Math.floor(t / 1.8) % 2 ? 330 : 270) - 70 * Math.floor(beat / 0.17) / 8;
+  const phase = TAU * (base * since - 200 * since * since);
+  const voice = Math.sin(phase) + 0.8 * Math.sin(3 * phase) + 0.5 * Math.sin(4 * phase);
+  return Math.sin(Math.PI * since / 0.12) * (0.4 * voice + 0.15 * hiss());
+}
+
+// Ringmaster: two blasts on a pea whistle, then two whip cracks.
+function ringmaster(t) {
+  const beat = t % 2.4;
+  if (beat < 0.25 || (beat > 0.35 && beat < 0.9)) {
+    return 0.7 * (0.65 + 0.35 * Math.sin(TAU * 32 * t)) * Math.sin(TAU * 2300 * t + 3 * Math.sin(TAU * 32 * t));
+  }
+  const crack = beat >= 1.8 ? beat - 1.8 : beat - 1.3;
+  return crack < 0 ? 0 : Math.exp(-45 * crack) * hiss();
+}
+
+// Squeaky toys and popping balloons, at random moments.
+function toys() {
+  let start = -1;
+  let isPop = false;
+  let high = 0;
+  return t => {
+    const since = t - start;
+    if (since > 0.22) {
+      start = t;
+      isPop = Math.random() < 0.3;
+      high = 900 + 900 * Math.random();
+      return 0;
+    }
+    if (isPop) return Math.exp(-60 * since) * hiss();
+    if (since > 0.16) return 0;
+    // Pitch arches up by 500 Hz and back; the phase is its integral.
+    const sweep = high * since - (500 * 0.16 / Math.PI) * Math.cos(Math.PI * since / 0.16);
+    return 0.8 * Math.sin(Math.PI * since / 0.16) * Math.tanh(2 * Math.sin(TAU * sweep));
+  };
+}
+
+// Human cannonball: a rising whistle, then a boom.
+function cannon(t) {
+  const beat = t % 3.5;
+  if (beat < 1.6) return 0.5 * (beat / 1.6) * Math.sin(TAU * (400 * beat + 450 * beat * beat));
+  const since = beat - 1.6;
+  const thump = Math.sin(TAU * (45 * since - 6 * Math.exp(-12 * since)));
+  return 0.7 * Math.exp(-4 * since) * thump + 0.3 * Math.exp(-7 * since) * hiss();
+}
+
+// The circus. Each entry creates a function that maps time in seconds to a
+// value between -1 and 1.
+const noises = [
+  () => march, () => clowns, () => drumRoll, crowd, () => elephant,
+  () => carousel, () => laugh, () => ringmaster, toys, () => cannon,
+];
+
+// More bots than this would have nothing left to play.
+const MAX_BOTS = noises.length;
+
+function* frames(sounds) {
   for (let sample = 0; ; sample += FRAME_SAMPLES) {
     const frame = Buffer.alloc(FRAME_SAMPLES * 4);
     for (let i = 0; i < FRAME_SAMPLES; i++) {
-      const level = Math.max(-1, Math.min(1, noise((sample + i) / SAMPLE_RATE)));
-      const value = Math.round(level * peak * 32767);
+      const t = (sample + i) / SAMPLE_RATE;
+      let level = 0;
+      for (const sound of sounds) level += Math.max(-1, Math.min(1, sound(t)));
+      const value = Math.round(level * SOUND_PEAK * 32767);
       frame.writeInt16LE(value, i * 4);
       frame.writeInt16LE(value, i * 4 + 2);
     }
@@ -130,10 +204,11 @@ function* frames(noise, peak) {
   }
 }
 
-// An endless noise stream for bot number `index` out of `botCount`.
+// An endless stream of the sounds that bot number `index` out of `botCount`
+// plays. Ten bots play one each; three bots play three or four each.
 function createNoiseStream(index, botCount) {
-  const noise = noises[index % noises.length]();
-  return Readable.from(frames(noise, MAX_COMBINED_PEAK / botCount), { objectMode: false });
+  const sounds = noises.filter((_, i) => i % botCount === index).map(create => create());
+  return Readable.from(frames(sounds), { objectMode: false });
 }
 
-module.exports = { createNoiseStream, MAX_COMBINED_PEAK };
+module.exports = { createNoiseStream, MAX_BOTS, SOUND_PEAK };
