@@ -36,6 +36,7 @@ let afkTimePostMap = new Map();
 const JOIN_ANNOUNCEMENT_COOLDOWN_MS = 5 * 60 * 1000;
 client.commands = new Collection();
 const durationsStore = require('./durationsStore');
+const { writeFileAtomic } = require('./atomicWrite');
 const data = durationsStore.get();
 const foldersPath = path.join(__dirname, 'commands');
 const commandFolders = fs.readdirSync(foldersPath);
@@ -97,7 +98,7 @@ function saveActiveSessions() {
   }
 
   try {
-    fs.writeFileSync(activeSessionsFilePath, JSON.stringify(sessions, null, 2));
+    writeFileAtomic(activeSessionsFilePath, JSON.stringify(sessions, null, 2));
   } catch (error) {
     console.error('Failed to save active sessions file:', error);
   }
